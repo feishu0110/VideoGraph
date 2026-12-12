@@ -1,0 +1,38 @@
+VideoGraph (视频分镜工作台)
+Copyright 2026 VideoGraph contributors
+
+This product is licensed under the Apache License, Version 2.0.
+See the LICENSE file for the full license text.
+
+Third-party components
+----------------------
+This project builds on the following open-source libraries. Each remains
+under its own license; full texts are in node_modules/<package>/LICENSE
+after `npm install`.
+
+  @xyflow/react (React Flow)  MIT          Copyright (c) 2019-2025 webkid GmbH
+  @dagrejs/dagre              MIT
+  react / react-dom           MIT
+  zustand                     MIT
+  express                     MIT
+  multer                      MIT
+  dotenv                      BSD-2-Clause
+  vite                        MIT
+  typescript                  Apache-2.0
+
+Trademarks and third-party services
+-----------------------------------
+Per section 6 of the Apache License, this license does not grant permission
+to use the trade names, trademarks, service marks, or product names of the
+licensor, except as required for reasonable and customary use in describing
+the origin of the work.
+
+Model identifiers ("happywan", "happywan-prime"), the "DashScope" API name,
+the "X-DashScope-Async" header, and provider host names appear in this code
+only as parameters required to call third-party video generation services.
+They are the property of their respective owners and are used for
+identification purposes only.
+
+This project is not affiliated with, endorsed by, or sponsored by any model
+or API provider. Users must supply their own API key and comply with the
+terms of service of whichever provider they configure.
