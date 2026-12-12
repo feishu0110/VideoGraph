@@ -19,6 +19,7 @@ export const MEDIA_LABELS: Record<MediaType, string> = {
   reference_audio: '参考音频',
 };
 
+// 上游硬约束：InvalidParameter "First/last frames cannot be combined with reference media"
 const REF_TYPES: MediaType[] = ['reference_image', 'reference_video', 'reference_audio'];
 const FRAME_TYPES: MediaType[] = ['first_frame', 'last_frame'];
 

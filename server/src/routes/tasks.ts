@@ -1,11 +1,16 @@
 import { Router } from 'express';
 import { baseUrl } from '../config.js';
 import { getTask } from '../lib/dashscope.js';
-import { getTaskRecord, updateTask } from '../lib/taskRegistry.js';
+import { getTaskRecord, listTaskRecords, updateTask } from '../lib/taskRegistry.js';
 import { archiveResult } from '../lib/archiver.js';
 import type { TaskRecord, TaskStatus } from '../../../shared/types.js';
 
 const router = Router();
+
+// 只读本机登记簿，不请求上游：画布上误删的生成节点靠这份列表找回
+router.get('/', (_req, res) => {
+  res.json(listTaskRecords());
+});
 
 router.get('/:id', async (req, res) => {
   const id = req.params.id;

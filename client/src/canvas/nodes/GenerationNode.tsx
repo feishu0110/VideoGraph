@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Handle, Position, type NodeProps, type Node } from '@xyflow/react';
-import type { GenerationData, GenParams, TaskStatus } from '../../../../shared/types';
+import type { GenerationData, GenParams } from '../../../../shared/types';
+import { STATUS_LABEL } from '../../lib/taskStatus';
 import { validateGeneration } from '../../../../shared/validation';
 import { useAppStore } from '../../store/useAppStore';
 import { assembleInput } from '../../lib/assembleInput';
@@ -10,14 +11,6 @@ import { branchContinue, branchEditExtend } from '../../lib/branch';
 import { ParamsForm } from '../../components/ParamsForm';
 import { NodeDeleteButton } from './NodeDeleteButton';
 
-const STATUS_LABEL: Record<TaskStatus, string> = {
-  PENDING: '排队中',
-  RUNNING: '生成中',
-  SUCCEEDED: '已完成',
-  FAILED: '失败',
-  CANCELED: '已取消',
-  UNKNOWN: '未知',
-};
 
 function useElapsed(submittedAt: number | undefined, running: boolean): string {
   const [, force] = useState(0);
@@ -37,6 +30,7 @@ export function GenerationNode({ id, data }: NodeProps<Node<GenerationData>>) {
   const health = useAppStore((s) => s.health);
   const updateNodeData = useAppStore((s) => s.updateNodeData);
   const pushToast = useAppStore((s) => s.pushToast);
+  const setGenBusy = useAppStore((s) => s.setGenBusy);
   const [videoExpired, setVideoExpired] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
@@ -55,6 +49,7 @@ export function GenerationNode({ id, data }: NodeProps<Node<GenerationData>>) {
     if (errors.length || running || submitting) return;
     const { settings } = useAppStore.getState();
     setSubmitting(true);
+    setGenBusy(id, true);
     setVideoExpired(false);
     updateNodeData(id, {
       taskId: undefined,
@@ -65,7 +60,7 @@ export function GenerationNode({ id, data }: NodeProps<Node<GenerationData>>) {
       localVideoUrl: undefined,
       lastFrameAssetId: undefined,
       usage: undefined,
-    });
+    }, false); // 任务生命周期不进撤销栈：撤销不该抹掉 taskId
     try {
       const res = await api.generate({
         prompt: assembled.prompt || undefined,
@@ -73,14 +68,15 @@ export function GenerationNode({ id, data }: NodeProps<Node<GenerationData>>) {
         parameters: data.params,
         baseUrl: settings.baseUrlOverride || undefined,
       });
-      updateNodeData(id, { taskId: res.task_id, status: 'PENDING', submittedAt: Date.now() });
+      updateNodeData(id, { taskId: res.task_id, status: 'PENDING', submittedAt: Date.now() }, false);
       startPolling(res.task_id);
       pushToast(`任务已提交：${res.task_id.slice(0, 8)}…`, 'success');
     } catch (e) {
       const err = e as ApiError;
-      updateNodeData(id, { error: { code: err.code, message: err.message } });
+      updateNodeData(id, { error: { code: err.code, message: err.message } }, false);
     } finally {
       setSubmitting(false);
+      setGenBusy(id, false);
     }
   };
 
@@ -98,7 +94,7 @@ export function GenerationNode({ id, data }: NodeProps<Node<GenerationData>>) {
             {running && elapsed ? ` ${elapsed}` : ''}
           </span>
         )}
-        <NodeDeleteButton id={id} />
+        <NodeDeleteButton id={id} disabled={running || submitting} />
       </div>
 
       <div className="assembled-preview nodrag nowheel">

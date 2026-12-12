@@ -35,7 +35,7 @@ export function startPolling(taskId: string): void {
         } else {
           patch.error = undefined;
         }
-        updateNodeData(n.id, patch);
+        updateNodeData(n.id, patch, false);
       }
       if (!isTerminal(status)) {
         timers.set(taskId, setTimeout(tick, POLL_MS));
@@ -49,7 +49,7 @@ export function startPolling(taskId: string): void {
             updateNodeData(n.id, {
               status: 'UNKNOWN',
               error: { code: 'TaskNotFound', message: '任务不存在或已过期（24 小时）' },
-            });
+            }, false);
           }
         }
         return;

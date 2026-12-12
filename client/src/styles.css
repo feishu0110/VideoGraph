@@ -178,6 +178,9 @@ html, body, #root {
   border-radius: 4px;
 }
 .node-delete:hover { color: var(--red); background: var(--bg-3); }
+/* 任务进行中的生成节点：删除按钮锁定 */
+.node-delete:disabled { opacity: 0.3; cursor: not-allowed; }
+.node-delete:disabled:hover { color: var(--muted); background: none; }
 
 .node-foot { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 11px; min-height: 14px; }
 .node-name { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -363,6 +366,20 @@ html, body, #root {
 .key-status.ok { color: var(--green); }
 .key-status.bad { color: var(--red); }
 .scene-list { margin: 0; padding-left: 20px; font-size: 12px; display: flex; flex-direction: column; gap: 3px; }
+
+/* ---------- 恢复任务 ---------- */
+.recover-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 6px 8px;
+}
+.recover-info { min-width: 0; }
+.toolbar button:disabled { opacity: 0.4; cursor: not-allowed; }
+.toolbar button:disabled:hover { border-color: var(--border); }
 
 /* ---------- Toasts ---------- */
 .toasts {

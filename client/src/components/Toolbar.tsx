@@ -17,8 +17,10 @@ import {
   isCanvasDirty,
 } from '../lib/fileSave';
 import { resumePolling } from '../poll/taskPoller';
+import { api } from '../api/client';
+import { STATUS_LABEL } from '../lib/taskStatus';
 import { HealthBadge } from './HealthBadge';
-import type { CanvasExport, NodeKind } from '../../../shared/types';
+import type { CanvasExport, NodeKind, TaskRecord } from '../../../shared/types';
 
 const uid = () => crypto.randomUUID();
 
@@ -33,6 +35,8 @@ export function Toolbar() {
   const pushToast = useAppStore((s) => s.pushToast);
   const setSettingsOpen = useAppStore((s) => s.setSettingsOpen);
   const saveTargetName = useAppStore((s) => s.saveTargetName);
+  const canUndo = useAppStore((s) => s.past.length > 0);
+  const canRedo = useAppStore((s) => s.future.length > 0);
   const imageInput = useRef<HTMLInputElement>(null);
   const audioInput = useRef<HTMLInputElement>(null);
   const txtInput = useRef<HTMLInputElement>(null);
@@ -40,6 +44,7 @@ export function Toolbar() {
   const [txtDialog, setTxtDialog] = useState<TxtDialog | null>(null);
   const [withGen, setWithGen] = useState(true);
   const [saveMenu, setSaveMenu] = useState(false);
+  const [recoverList, setRecoverList] = useState<TaskRecord[] | null>(null);
 
   // 取回上次保存的文件句柄（IndexedDB）：刷新后点保存直接覆盖，不再选路径
   useEffect(() => {
@@ -195,6 +200,64 @@ export function Toolbar() {
     setTimeout(() => fitView({ duration: 400, padding: 0.15 }), 80);
   };
 
+  const undo = useCallback(() => {
+    const s = useAppStore.getState();
+    if (s.past.length === 0) return;
+    s.undo();
+    pushToast('已撤销', 'info');
+  }, [pushToast]);
+
+  const redo = useCallback(() => {
+    const s = useAppStore.getState();
+    if (s.future.length === 0) return;
+    s.redo();
+    pushToast('已重做', 'info');
+  }, [pushToast]);
+
+  // 恢复误删的生成节点：读本机任务登记簿，列出画布上没有的任务
+  const openRecover = async () => {
+    try {
+      const list = await api.tasks();
+      const onCanvas = new Set(
+        useAppStore.getState().nodes
+          .filter((n) => n.data.kind === 'generation' && n.data.taskId)
+          .map((n) => n.data.taskId as string),
+      );
+      setRecoverList(list.filter((t) => !onCanvas.has(t.taskId)));
+    } catch (err) {
+      pushToast(`读取任务列表失败: ${(err as Error).message}`, 'error');
+    }
+  };
+
+  const recoverOne = (t: TaskRecord) => {
+    const { nodes, addNodes } = useAppStore.getState();
+    if (nodes.some((n) => n.data.kind === 'generation' && n.data.taskId === t.taskId)) return;
+    const size = nodeSize('generation');
+    const c = center();
+    const pos = findFreePosition(nodes, c.x - size.w / 2, c.y - size.h / 2, size.w, size.h);
+    const node: AppNode = {
+      id: `gen-${t.taskId}`,
+      type: 'generation',
+      position: pos,
+      data: {
+        kind: 'generation',
+        params: { ...t.params },
+        taskId: t.taskId,
+        status: t.status,
+        submittedAt: t.createdAt,
+        videoUrl: t.videoUrl,
+        lastFrameUrl: t.lastFrameUrl,
+        localVideoUrl: t.localVideoUrl,
+        lastFrameAssetId: t.lastFrameAssetId,
+      },
+    };
+    addNodes([node]);
+    resumePolling([node]); // 非终态继续轮询；终态直接用归档结果
+    setRecoverList((l) => (l ? l.filter((x) => x.taskId !== t.taskId) : l));
+    pushToast(`已恢复任务 ${t.taskId.slice(0, 8)}…`, 'success');
+    centerOn(pos, size);
+  };
+
   // 新建：清空画布 + 忘掉保存目标，下次 Ctrl+S 选新文件而不是覆盖旧画布
   const newCanvas = () => {
     const { clearCanvas } = useAppStore.getState();
@@ -206,7 +269,7 @@ export function Toolbar() {
     pushToast('已新建画布', 'success');
   };
 
-  // Ctrl/Cmd+S 保存、+Shift+S 另存为、+O 打开、+Z 撤销整理（文本框内保留原生撤销）
+  // Ctrl/Cmd+S 保存、+Shift+S 另存为、+O 打开、+Z 撤销、+Shift+Z / +Y 重做（文本框内保留原生撤销）
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
@@ -216,6 +279,7 @@ export function Toolbar() {
       const isS = key === 's' || e.code === 'KeyS';
       const isO = key === 'o' || e.code === 'KeyO';
       const isZ = key === 'z' || e.code === 'KeyZ';
+      const isY = key === 'y' || e.code === 'KeyY';
       const t = e.target as HTMLElement | null;
       const editable = !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable);
       if (isS) {
@@ -224,15 +288,17 @@ export function Toolbar() {
       } else if (isO && !e.shiftKey) {
         e.preventDefault();
         void handleOpen();
-      } else if (isZ && !e.shiftKey && !editable && useAppStore.getState().tidySnapshot) {
+      } else if (isZ && !editable) {
         e.preventDefault();
-        useAppStore.getState().undoTidy();
-        pushToast('已撤销整理', 'info');
+        if (e.shiftKey) redo(); else undo();
+      } else if (isY && !editable) {
+        e.preventDefault();
+        redo();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [handleSave, handleSaveAs, handleOpen, pushToast]);
+  }, [handleSave, handleSaveAs, handleOpen, undo, redo]);
 
   return (
     <>
@@ -282,6 +348,9 @@ export function Toolbar() {
           )}
         </span>
         <button onClick={tidy}>整理</button>
+        <button onClick={undo} disabled={!canUndo} title="撤销（Ctrl+Z）">↶ 撤销</button>
+        <button onClick={redo} disabled={!canRedo} title="重做（Ctrl+Shift+Z / Ctrl+Y）">↷ 重做</button>
+        <button onClick={() => void openRecover()} title="找回画布上没有的已提交任务">恢复任务</button>
         <button onClick={() => useAppStore.getState().setHelpOpen(true)}>帮助</button>
         <button onClick={() => setSettingsOpen(true)}>设置</button>
         <span className="toolbar-spacer" />
@@ -295,6 +364,44 @@ export function Toolbar() {
         onChange={onMediaFiles} />
       <input ref={txtInput} type="file" hidden accept=".txt,.csv,text/plain,text/csv" onChange={onTxtFile} />
       <input ref={jsonInput} type="file" hidden accept=".videograph,.cinegraph,.json,application/json" onChange={onJsonFile} />
+
+      {recoverList && (
+        <div className="modal-overlay" onClick={() => setRecoverList(null)}>
+          <div className="modal" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-head">
+              <span>恢复任务节点</span>
+              <button className="node-delete" onClick={() => setRecoverList(null)}>×</button>
+            </div>
+            <div className="modal-body">
+              <p className="muted small">
+                本机提交过、但当前画布上没有的任务。恢复后：未出结果的继续轮询，已完成的直接播放本地归档。
+                恢复的节点没有素材连线，会有校验提示——不要点「重新生成」，那会再提交一次计费任务。
+              </p>
+              {recoverList.length === 0 ? (
+                <div className="muted">没有可恢复的任务</div>
+              ) : (
+                recoverList.map((t) => (
+                  <div key={t.taskId} className="recover-row">
+                    <div className="recover-info">
+                      <div>
+                        {new Date(t.createdAt).toLocaleString()} · {STATUS_LABEL[t.status] ?? t.status}
+                        {t.localVideoUrl ? ' · 已归档' : ''}
+                      </div>
+                      <div className="muted small task-id">
+                        {t.taskId.slice(0, 12)}… · {t.params.model} · {t.params.resolution}
+                      </div>
+                    </div>
+                    <button className="link-btn" onClick={() => recoverOne(t)}>恢复</button>
+                  </div>
+                ))
+              )}
+            </div>
+            <div className="modal-foot">
+              <button className="generate-btn" onClick={() => setRecoverList(null)}>关闭</button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {txtDialog && (
         <div className="modal-overlay" onClick={() => setTxtDialog(null)}>

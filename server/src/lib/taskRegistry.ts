@@ -30,6 +30,11 @@ export function getTaskRecord(taskId: string): TaskRecord | undefined {
   return tasks[taskId];
 }
 
+/** 本机登记过的全部任务，新→旧。供「恢复任务」找回被误删的生成节点 */
+export function listTaskRecords(): TaskRecord[] {
+  return Object.values(tasks).sort((a, b) => b.createdAt - a.createdAt);
+}
+
 export function updateTask(taskId: string, patch: Partial<TaskRecord>): TaskRecord | undefined {
   const rec = tasks[taskId];
   if (!rec) return undefined;

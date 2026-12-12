@@ -4,6 +4,7 @@ import type {
   GenerateResponse,
   Health,
   TaskPollResponse,
+  TaskRecord,
 } from '../../../shared/types';
 
 export class ApiError extends Error {
@@ -65,4 +66,7 @@ export const api = {
 
   task: (id: string) =>
     req(`/api/tasks/${encodeURIComponent(id)}`, {}, 25000).then((r) => json<TaskPollResponse>(r)),
+
+  /** 本机登记过的任务（不请求上游），用于恢复误删的生成节点 */
+  tasks: () => req('/api/tasks', {}, 15000).then((r) => json<TaskRecord[]>(r)),
 };
