@@ -95,6 +95,9 @@ html, body, #root {
 }
 .react-flow__controls button:hover { background: var(--bg-3); }
 .react-flow__minimap { border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+/* React Flow 署名（保留，见 NOTICE）：默认浅色底在暗色画布上太刺眼 */
+.react-flow__attribution { background: rgba(22, 27, 34, 0.85); border-radius: 4px; }
+.react-flow__attribution a { color: var(--muted); }
 .react-flow__handle {
   width: 14px;
   height: 14px;

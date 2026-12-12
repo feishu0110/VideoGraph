@@ -67,7 +67,7 @@ export function SettingsDialog() {
           <input
             className="url-input"
             value={settings.baseUrlOverride ?? ''}
-            placeholder={health?.baseUrl ?? 'https://cn-beijing.maas.qianwenaiapi.com/api/v1'}
+            placeholder={health?.baseUrl ?? 'https://dashscope.aliyuncs.com/api/v1'}
             onChange={(e) => setSettings({ baseUrlOverride: e.target.value.trim() || undefined })}
           />
           <div className="muted small">留空使用服务端配置。仅允许官方白名单域名。</div>

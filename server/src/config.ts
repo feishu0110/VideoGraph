@@ -9,7 +9,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 dotenv.config({ path: path.resolve(__dirname, '../../.env'), quiet: true });
 
 export let apiKey = process.env.DASHSCOPE_API_KEY ?? '';
-export const baseUrl = (process.env.DASHSCOPE_BASE_URL ?? 'https://cn-beijing.maas.qianwenaiapi.com/api/v1').replace(/\/+$/, '');
+export const baseUrl = (process.env.DASHSCOPE_BASE_URL ?? 'https://dashscope.aliyuncs.com/api/v1').replace(/\/+$/, '');
 export const port = Number(process.env.PORT ?? 8787);
 
 export const dataDir = path.resolve(__dirname, '../data');

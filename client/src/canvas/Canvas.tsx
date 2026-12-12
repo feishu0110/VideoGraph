@@ -138,7 +138,8 @@ export function Canvas() {
         minZoom={0.1}
         maxZoom={2}
         deleteKeyCode={['Delete', 'Backspace']}
-        proOptions={{ hideAttribution: true }}
+        // 保留 React Flow 署名（去署名需 Pro 订阅）；放右上，避开右下的 MiniMap
+        attributionPosition="top-right"
         connectionLineStyle={{ stroke: '#58a6ff', strokeWidth: 1.6 }}
       >
         <Background variant={BackgroundVariant.Dots} gap={24} size={1.5} color="#21262d" />

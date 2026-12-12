@@ -14,7 +14,7 @@ try {
 } catch {}
 if (!apiKey) { console.log('NO KEY'); process.exit(1); }
 
-const base = (process.argv[2] ?? process.env.DASHSCOPE_BASE_URL ?? 'https://cn-beijing.maas.qianwenaiapi.com/api/v1').replace(/\/+$/, '');
+const base = (process.argv[2] ?? process.env.DASHSCOPE_BASE_URL ?? 'https://dashscope.aliyuncs.com/api/v1').replace(/\/+$/, '');
 const payload = {
   model: 'happywan-prime',
   input: { prompt: '霓虹闪烁的未来城市雨夜，一个穿黑风衣的侦探走过。A cyberpunk detective, male, 40s, cybernetic eye.' },
