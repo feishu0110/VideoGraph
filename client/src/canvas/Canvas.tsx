@@ -1,4 +1,4 @@
-import { useCallback, type DragEvent } from 'react';
+import { useCallback, useMemo, type DragEvent } from 'react';
 import {
   ReactFlow,
   Background,
@@ -7,6 +7,7 @@ import {
   MiniMap,
   useReactFlow,
   type NodeTypes,
+  type EdgeTypes,
   type Connection,
   type IsValidConnection,
   type FinalConnectionState,
@@ -20,6 +21,7 @@ import { ImageNode } from './nodes/ImageNode';
 import { AudioNode } from './nodes/AudioNode';
 import { VideoUrlNode } from './nodes/VideoUrlNode';
 import { GenerationNode } from './nodes/GenerationNode';
+import { FlowEdge } from './edges/FlowEdge';
 
 const nodeTypes = {
   prompt: PromptNode,
@@ -29,6 +31,8 @@ const nodeTypes = {
   videoUrl: VideoUrlNode,
   generation: GenerationNode,
 } as unknown as NodeTypes;
+
+const edgeTypes = { flow: FlowEdge } as unknown as EdgeTypes;
 
 export function Canvas() {
   const nodes = useAppStore((s) => s.nodes);
@@ -40,6 +44,9 @@ export function Canvas() {
   const addEdges = useAppStore((s) => s.addEdges);
   const pushToast = useAppStore((s) => s.pushToast);
   const { screenToFlowPosition } = useReactFlow();
+
+  // 旧画布 / 旧 localStorage 里的 smoothstep 统一走带删除按钮的自定义连线
+  const renderEdges = useMemo(() => edges.map((e) => ({ ...e, type: 'flow' })), [edges]);
 
   const isValidConnection: IsValidConnection = useCallback(
     (conn: Connection | { source: string; target: string }) => {
@@ -63,6 +70,20 @@ export function Canvas() {
     [pushToast],
   );
 
+  // 连错了：拖动连线端点改接到别的圆点，规则同新建连线
+  const onReconnect = useCallback((oldEdge: AppEdge, conn: Connection) => {
+    useAppStore.getState().reconnectEdge(oldEdge.id, conn);
+  }, []);
+
+  const onReconnectEnd = useCallback(
+    (_e: MouseEvent | TouchEvent, _edge: AppEdge, _handleType: unknown, state: FinalConnectionState) => {
+      if (state.isValid === false && state.toNode) {
+        pushToast('改接不允许：素材（文本/图片/音频/视频URL）只能连到生成节点。点工具栏「帮助」查看规则', 'error');
+      }
+    },
+    [pushToast],
+  );
+
   const onDragOver = useCallback((e: DragEvent) => {
     e.preventDefault();
     e.dataTransfer.dropEffect = 'copy';
@@ -78,7 +99,7 @@ export function Canvas() {
       for (const f of files) {
         const pos = { x: base.x + offset, y: base.y + offset };
         offset += 28;
-        if (f.name.toLowerCase().endsWith('.txt') || f.type === 'text/plain') {
+        if (/\.(txt|csv)$/i.test(f.name) || f.type === 'text/plain' || f.type === 'text/csv') {
           const text = await f.text();
           const tree = buildScriptTree(text, f.name, true, pos);
           addNodes(tree.nodes);
@@ -98,13 +119,19 @@ export function Canvas() {
     <div className="canvas-wrap">
       <ReactFlow<AppNode, AppEdge>
         nodes={nodes}
-        edges={edges}
+        edges={renderEdges}
         nodeTypes={nodeTypes}
+        edgeTypes={edgeTypes}
         onNodesChange={onNodesChange}
         onEdgesChange={onEdgesChange}
         onConnect={onConnect}
         isValidConnection={isValidConnection}
         onConnectEnd={onConnectEnd}
+        edgesReconnectable
+        elevateEdgesOnSelect
+        onReconnect={onReconnect}
+        onReconnectEnd={onReconnectEnd}
+        onEdgeClick={() => pushToast('已选中连线：按 Delete 删除，或点连线中点的 ×；拖动端点可改接', 'info')}
         onDrop={onDrop}
         onDragOver={onDragOver}
         fitView
@@ -128,8 +155,8 @@ export function Canvas() {
       {nodes.length === 0 && (
         <div className="empty-hint">
           <div className="empty-hint-title">VideoGraph 视频分镜工作台</div>
-          <div>拖入图片 / 音频 / txt 剧本，或用顶部工具栏添加节点</div>
-          <div className="empty-hint-sub">素材连到「生成」节点 → 点生成；txt 自动拆分成分镜思维导图</div>
+          <div>拖入图片 / 音频 / txt·csv 剧本，或用顶部工具栏添加节点</div>
+          <div className="empty-hint-sub">素材连到「生成」节点 → 点生成；txt / csv 自动拆分成分镜思维导图</div>
           <div className="empty-hint-sub">连线方法：按住素材右侧蓝色圆点，拖到生成节点左侧圆点（拖节点本体只是移动）</div>
         </div>
       )}

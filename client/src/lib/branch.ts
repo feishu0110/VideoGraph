@@ -1,5 +1,5 @@
 import { useAppStore, nextOrder, type AppNode, type AppEdge } from '../store/useAppStore';
-import { findFreePosition } from './layout';
+import { findFreeGroupPosition, nodeRect } from './layout';
 import type { GenerationData, GenParams } from '../../../shared/types';
 
 const uid = () => crypto.randomUUID();
@@ -32,14 +32,21 @@ function getGenParent(parentId: string): { parent: AppNode; d: GenerationData } 
   return { parent, d: parent.data };
 }
 
-/** 新节点组摆放：gen 在父节点右下避让位，素材在 gen 左侧 */
+/** 新节点组摆放：素材列在父节点右侧 60，gen 再右 300；整组一起避让，避免压住父节点或旧分支 */
 function place(parent: AppNode, genW = 340, genH = 560) {
   const nodes = useAppStore.getState().nodes;
-  const genPos = findFreePosition(nodes, parent.position.x + 460, parent.position.y + 260, genW, genH);
+  const pr = nodeRect(parent);
+  const matX = pr.x + pr.w + 60;
+  const group = [
+    { dx: 300, dy: 0, w: genW, h: genH }, // 生成节点
+    { dx: 0, dy: 0, w: 260, h: 200 }, // 素材（图片 / 视频URL）
+    { dx: 0, dy: 240, w: 260, h: 160 }, // 提示词
+  ];
+  const p = findFreeGroupPosition(nodes, matX, pr.y, group);
   return {
-    genPos,
-    matPos: { x: genPos.x - 300, y: genPos.y },
-    promptPos: { x: genPos.x - 300, y: genPos.y + 240 },
+    genPos: { x: p.x + 300, y: p.y },
+    matPos: { x: p.x, y: p.y },
+    promptPos: { x: p.x, y: p.y + 240 },
   };
 }
 

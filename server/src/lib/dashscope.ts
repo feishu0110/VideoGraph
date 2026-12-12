@@ -7,9 +7,11 @@ export interface UpstreamResult {
   raw?: string;
 }
 
-async function call(url: string, init: RequestInit): Promise<UpstreamResult> {
+async function call(url: string, init: RequestInit, timeoutMs: number): Promise<UpstreamResult> {
+  // 必须有超时：上游挂住会让客户端的轮询链永远停在这一跳，节点卡在「生成中」
   const res = await fetch(url, {
     ...init,
+    signal: AbortSignal.timeout(timeoutMs),
     headers: {
       Authorization: `Bearer ${apiKey}`,
       ...(init.headers ?? {}),
@@ -34,10 +36,10 @@ export function createTask(payload: unknown, base: string): Promise<UpstreamResu
       'Content-Type': 'application/json',
     },
     body: JSON.stringify(payload),
-  });
+  }, 60000);
 }
 
 /** 查询任务结果 */
 export function getTask(taskId: string, base: string): Promise<UpstreamResult> {
-  return call(`${base}/tasks/${encodeURIComponent(taskId)}`, { method: 'GET' });
+  return call(`${base}/tasks/${encodeURIComponent(taskId)}`, { method: 'GET' }, 30000);
 }

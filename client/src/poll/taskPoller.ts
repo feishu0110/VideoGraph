@@ -4,13 +4,16 @@ import { isTerminal } from '../../../shared/types';
 
 const POLL_MS = 15000; // 官方建议 15s
 const timers = new Map<string, ReturnType<typeof setTimeout>>();
+// 请求在途时 timers 里是空的：看门狗据此判重，避免同一任务跑出两条链
+const inFlight = new Set<string>();
 
 /** 中央轮询器：每任务一条 setTimeout 链，终态即停。刷新后由 resumePolling 恢复。 */
 export function startPolling(taskId: string): void {
-  if (timers.has(taskId)) return;
+  if (timers.has(taskId) || inFlight.has(taskId)) return;
 
   const tick = async () => {
     timers.delete(taskId);
+    inFlight.add(taskId);
     try {
       const r = await api.task(taskId);
       const out = r.output ?? {};
@@ -51,8 +54,10 @@ export function startPolling(taskId: string): void {
         }
         return;
       }
-      // 网络抖动：继续轮询
+      // 网络抖动 / 超时：继续轮询
       timers.set(taskId, setTimeout(tick, POLL_MS));
+    } finally {
+      inFlight.delete(taskId);
     }
   };
 
@@ -74,4 +79,22 @@ export function resumePolling(nodes: AppNode[]): void {
       startPolling(n.data.taskId);
     }
   }
+}
+
+let watchdogStarted = false;
+
+/**
+ * 看门狗：后台标签页休眠、请求挂死、热更新都可能让 setTimeout 链断掉，
+ * 节点就永远停在「生成中」。每 60 秒以及回到前台时重新拉起非终态任务，
+ * 已在轮询的任务由 startPolling 判重跳过。
+ */
+export function startPollWatchdog(): void {
+  if (watchdogStarted) return;
+  watchdogStarted = true;
+  const sweep = () => resumePolling(useAppStore.getState().nodes);
+  setInterval(sweep, 60000);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) sweep();
+  });
+  window.addEventListener('focus', sweep);
 }

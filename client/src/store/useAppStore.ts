@@ -35,6 +35,13 @@ export function nextOrder(edges: AppEdge[]): number {
   return edges.reduce((m, e) => Math.max(m, e.data?.order ?? 0), 0) + 1;
 }
 
+/** 素材线蓝色实线，谱系线灰色虚线 */
+export function edgeStyle(kind: 'material' | 'lineage'): AppEdge['style'] {
+  return kind === 'material'
+    ? { stroke: '#58a6ff', strokeWidth: 1.6 }
+    : { stroke: '#8b949e', strokeDasharray: '6 4', strokeWidth: 1.2 };
+}
+
 interface AppState {
   nodes: AppNode[];
   edges: AppEdge[];
@@ -45,11 +52,15 @@ interface AppState {
   toasts: Toast[];
   /** 整理前的位置快照，供 Ctrl+Z 撤销一次；不持久化 */
   tidySnapshot: Record<string, XYPosition> | null;
+  /** 当前保存目标文件名（句柄存 IndexedDB，这里只给工具栏显示）；不持久化 */
+  saveTargetName: string | null;
   applyTidy: (positions: Record<string, XYPosition>) => void;
   undoTidy: () => void;
   onNodesChange: (changes: NodeChange<AppNode>[]) => void;
   onEdgesChange: (changes: EdgeChange<AppEdge>[]) => void;
   onConnect: (conn: Connection) => void;
+  /** 拖动连线端点改接：按新两端重算规则与线型，非法则不动 */
+  reconnectEdge: (id: string, conn: Connection) => void;
   updateNodeData: (id: string, patch: Record<string, unknown>) => void;
   addNodes: (nodes: AppNode[]) => void;
   addEdges: (edges: AppEdge[]) => void;
@@ -76,6 +87,7 @@ export const useAppStore = create<AppState>()(
       helpOpen: false,
       toasts: [],
       tidySnapshot: null,
+      saveTargetName: null,
 
       applyTidy: (positions) => {
         const nodes = get().nodes;
@@ -121,9 +133,40 @@ export const useAppStore = create<AppState>()(
           targetHandle: conn.targetHandle ?? undefined,
           type: 'smoothstep',
           data: { kind, order: nextOrder(edges) },
-          style: kind === 'material' ? { stroke: '#58a6ff', strokeWidth: 1.6 } : { stroke: '#8b949e', strokeDasharray: '6 4', strokeWidth: 1.2 },
+          style: edgeStyle(kind),
         };
         set({ edges: [...edges, edge] });
+      },
+
+      reconnectEdge: (id, conn) => {
+        const { nodes, edges, pushToast } = get();
+        const source = nodes.find((n) => n.id === conn.source);
+        const target = nodes.find((n) => n.id === conn.target);
+        if (!source || !target || source.id === target.id) return;
+        const kind = edgeKindFor(source.data.kind, target.data.kind);
+        if (!kind) {
+          pushToast('改接不允许：素材（文本/图片/音频/视频URL）只能连到生成节点', 'error');
+          return;
+        }
+        if (edges.some((e) => e.id !== id && e.source === conn.source && e.target === conn.target)) {
+          pushToast('这两个节点已经连过了', 'error');
+          return;
+        }
+        set({
+          edges: edges.map((e) =>
+            e.id === id
+              ? {
+                  ...e,
+                  source: conn.source,
+                  target: conn.target,
+                  sourceHandle: conn.sourceHandle ?? undefined,
+                  targetHandle: conn.targetHandle ?? undefined,
+                  data: { ...e.data, kind, order: e.data?.order ?? 0 },
+                  style: edgeStyle(kind),
+                }
+              : e,
+          ),
+        });
       },
 
       updateNodeData: (id, patch) =>

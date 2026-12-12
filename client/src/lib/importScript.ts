@@ -1,17 +1,17 @@
 import { useAppStore, nextOrder, type AppNode, type AppEdge } from '../store/useAppStore';
-import { splitScript } from './splitScript';
+import { splitStoryboard } from './storyboard';
 import { scriptTreePositions, COL_GEN_X } from './layout';
 
 const uid = () => crypto.randomUUID();
 
-/** txt → 思维导图树：剧本根 → 分镜文本 →（可选）生成节点 */
+/** txt / csv 剧本 → 思维导图树：剧本根 → 分镜文本 →（可选）生成节点 */
 export function buildScriptTree(
   text: string,
   fileName: string,
   withGen: boolean,
   origin: { x: number; y: number },
 ): { nodes: AppNode[]; edges: AppEdge[]; sceneCount: number } {
-  const scenes = splitScript(text);
+  const scenes = splitStoryboard(text, fileName);
   const pos = scriptTreePositions(scenes.length, origin);
   const { settings, edges: existing } = useAppStore.getState();
   let order = nextOrder(existing);

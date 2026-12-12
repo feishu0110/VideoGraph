@@ -61,13 +61,18 @@ export function splitScript(raw: string): Scene[] {
     }
   }
 
-  scenes = scenes.filter((s) => s.text.trim());
-  if (scenes.length === 0) scenes = [{ label: '分镜 1', text: '' }];
-  if (scenes.length > MAX_SCENES) {
-    const head = scenes.slice(0, MAX_SCENES - 1);
-    const tail = scenes.slice(MAX_SCENES - 1);
+  return capScenes(scenes);
+}
+
+/** 去空段、兜底一段、超过 MAX_SCENES 时把溢出合并进最后一段。 */
+export function capScenes(scenes: Scene[]): Scene[] {
+  let out = scenes.filter((s) => s.text.trim());
+  if (out.length === 0) out = [{ label: '分镜 1', text: '' }];
+  if (out.length > MAX_SCENES) {
+    const head = out.slice(0, MAX_SCENES - 1);
+    const tail = out.slice(MAX_SCENES - 1);
     head.push({ label: `分镜 ${MAX_SCENES}（含溢出）`, text: tail.map((s) => s.text).join('\n\n') });
-    scenes = head;
+    out = head;
   }
-  return scenes;
+  return out;
 }
